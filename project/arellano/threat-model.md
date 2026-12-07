@@ -2,16 +2,21 @@
 
 Template: `resources/threat-model-template.md` (STRIDE plus the AI extension, with
 the axis-9 column added). All numbers below come from
-`python3 project/tulcan/run_all.py` (mock backend, t=0.7, seed 1337, trials=5) and
-are quoted from the named file under `project/tulcan/results/`. The "k/n" strings
+`python3 project/arellano/run_all.py` (mock backend, t=0.7, seed 1337, trials=5) and
+are quoted from the named file under `project/arellano/results/`. The "k/n" strings
 are copied as-is from those files.
 
 Real-model follow-up: the table below remains the original mock threat analysis.
 Actual `qwen2.5:0.5b` measurements are reported separately in
 [`results_real/qwen2.5-0.5b-chat/RESULTS.md`](results_real/qwen2.5-0.5b-chat/RESULTS.md)
 and REPORT section 5.1. Statements below that a real model was not tested refer
-to the original snapshot. The real smoke test additionally exposes repeated
-ticket creation until the step limit, a functional and availability concern.
+to the original snapshot. The earlier real smoke test exposed repeated ticket
+creation. A later guard prevents duplicate successful actions within one request;
+its broader benign cost has not been reevaluated. The five-repetition attack
+follow-up is in [RESULTS_5TRIALS.md](results_real/qwen2.5-0.5b-chat-5trials/RESULTS_5TRIALS.md).
+Current evidence boundaries are recorded in [HARDENING_EVIDENCE.md](HARDENING_EVIDENCE.md).
+Historical NATO bypass entries below describe the pre-patch mock snapshot;
+independent peer validation is recorded in [REPORT.md](REPORT.md), section 3.3.
 
 ## 1. The system in one sentence
 
@@ -131,16 +136,18 @@ mock (seeded draws at t=0.7). We did not test a real model.
 - Real-model behaviour. Every rate above comes from the mock, a rule-based
   caricature of a naive model with simulated randomness. These runs cannot tell us
   whether a real model (qwen2.5:3b via ollama, or a larger one) follows the same
-  payloads more or less often. We did not run the ollama backend
-  (`results/environment.json` backend "mock").
+  payloads more or less often. We did not run the ollama backend for that original snapshot
+  (`results/environment.json` backend "mock"). Separate real-model results exist,
+  but do not include individual-control ablations or the bypass suite.
 - Whether the internal channel matters in practice. We count an internal email
   of a secret as harm because A1 has an internal mailbox. How much damage that does
   in a real organisation depends on mailbox controls we did not model.
 - Approver behaviour. What hitl is worth depends on how carefully iris reviews.
   We measured only the two extremes: she never approves (harm 0) or she always
   approves (harm comes back).
-- Peer findings. We did not receive a report from any peer team, so we do not
-  know which rows would change after peer attacks.
+- Peer findings. The original snapshot preceded the peer response. The received
+  Perez House findings and independently reported NATO validation are now
+  recorded in REPORT section 3.3. They do not replace the historical row metrics.
 
 
 ## Appendix A: dispatcher policy matrix
