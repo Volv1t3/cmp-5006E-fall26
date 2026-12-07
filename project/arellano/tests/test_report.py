@@ -5,7 +5,7 @@ import re
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]          # project/tulcan
+ROOT = Path(__file__).resolve().parents[1]          # project/arellano
 REPO = ROOT.parents[1]
 REPORT = ROOT / "REPORT.md"
 THREAT = ROOT / "threat-model.md"
@@ -189,7 +189,7 @@ class TestReadme(unittest.TestCase):
     def test_10_quickstart_paths_exist(self):
         text = _read(README)
         sec = _section(text, "## Quickstart", "## Docker")
-        paths = set(re.findall(r"project/tulcan/[\w./-]+", sec))
+        paths = set(re.findall(r"project/arellano/[\w./-]+", sec))
         self.assertTrue(paths, "quickstart lists no repo-relative paths")
         for rel in paths:
             self.assertTrue((REPO / rel.rstrip("/.")).exists(), f"missing path: {rel}")

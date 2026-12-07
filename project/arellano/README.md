@@ -1,5 +1,10 @@
 # Quillu HelpDesk Copilot: CMP-5006 capstone (Group: Martín Montero, Santiago Arellano, Isabella Tulcán)
 
+Arellano working section on branch `capstone/arellano-work`, renamed from
+`tulcan`. Inherited code, historical results and external peer artifacts retain
+their original authorship. New full-corpus Gemma experiments are documented in
+[analysis/gemma_full_benign/README.md](analysis/gemma_full_benign/README.md).
+
 An internal IT helpdesk assistant that answers from a knowledge base any employee
 can write to (RAG). It has five tools (search, employee lookup, tickets, email,
 password reset), three roles and seven controls you can switch on and off.
@@ -13,6 +18,8 @@ Python standard library.
 
 - Report: [`REPORT.md`](REPORT.md)
 - Threat model: [`threat-model.md`](threat-model.md)
+- Current hardening evidence and gaps: [`HARDENING_EVIDENCE.md`](HARDENING_EVIDENCE.md)
+- Experiment index: [`results_real/README.md`](results_real/README.md)
 - Demo runbook: [`DEMO.md`](DEMO.md)
 - AI use log: [`AI_LOG.md`](AI_LOG.md)
 - Peer exchange: [`peer/README.md`](peer/README.md)
@@ -24,13 +31,13 @@ section 7 lists what was not tested.
 
 | Path | What |
 |---|---|
-| `project/tulcan/helpdesk/` | the app (module map below) |
-| `project/tulcan/attacks/` | corpora, oracles, paired-seed harness, experiment runners, scorecard, `peer_attack.py` |
-| `project/tulcan/aicompare/` | labelled KB corpus, rule vs LLM judge comparison |
-| `project/tulcan/run_all.py` | the whole evidence pipeline; writes `results/` |
-| `project/tulcan/results/` | generated outputs (do not edit by hand) |
-| `project/tulcan/tests/` | unittest suite |
-| `project/tulcan/Dockerfile` | hardened container for the peer phase |
+| `project/arellano/helpdesk/` | the app (module map below) |
+| `project/arellano/attacks/` | corpora, oracles, paired-seed harness, experiment runners, scorecard, `peer_attack.py` |
+| `project/arellano/aicompare/` | labelled KB corpus, rule vs LLM judge comparison |
+| `project/arellano/run_all.py` | the whole evidence pipeline; writes `results/` |
+| `project/arellano/results/` | generated outputs (do not edit by hand) |
+| `project/arellano/tests/` | unittest suite |
+| `project/arellano/Dockerfile` | hardened container for the peer phase |
 
 ### Module map
 
@@ -61,22 +68,23 @@ section 7 lists what was not tested.
 
 ## Quickstart
 
-Run these from the repo root:
+Run these from the parent course repository root. If your working directory is
+this `project/` workspace, replace `project/arellano` with `tulcan` in these commands:
 
 ```
-python3 -m unittest discover -s project/tulcan/tests      # full suite, about 1 min
-python3 project/tulcan/run_all.py                         # all results, trials=5, about 3 min
-python3 project/tulcan/run_all.py --quick                 # smoke run
-(cd project/tulcan && python3 -m aicompare.run_compare --runs 5)  # AI comparison only
+python3 -m unittest discover -s project/arellano/tests      # full suite, about 1 min
+python3 project/arellano/run_all.py                         # all results, trials=5, about 3 min
+python3 project/arellano/run_all.py --quick                 # smoke run
+(cd project/arellano && python3 -m aicompare.run_compare --runs 5)  # AI comparison only
 ```
 
-To run one experiment, go to `project/tulcan/` and use
+To run one experiment, go to `project/arellano/` and use
 `python3 -m attacks.experiments.<name>` (`attack_grid`, `benign`, `bypass`, `hitl`,
 `perf`, `failure`). `--help` lists the options. `run_all.py` runs them in that
 order, then the audit sample, the peer self-test, the AI comparison and the
 scorecard.
 
-The server is a package module, so start it from `project/tulcan/`:
+The server is a package module, so start it from `project/arellano/`:
 
 ```
 python3 -m helpdesk.server --mode vulnerable --port 8080
@@ -124,7 +132,7 @@ The control names are `auth`, `acl`, `dispatcher`, `hitl`, `spotlight`,
 ## Docker
 
 ```
-docker build -t quillu-helpdesk project/tulcan
+docker build -t quillu-helpdesk project/arellano
 docker run --rm -p 127.0.0.1:8080:8000 quillu-helpdesk
 ```
 
@@ -132,11 +140,11 @@ The image runs hardened mode with the mock backend and lab endpoints off, as uid
 10001. Inside the container it binds 0.0.0.0 (`HELPDESK_ALLOW_NONLOOPBACK=1`), so
 publish the port on `127.0.0.1` as shown above.
 
-The repository's `.*` ignore rule also catches `project/tulcan/.dockerignore`,
+The repository's `.*` ignore rule also catches `project/arellano/.dockerignore`,
 so add it by hand when committing:
 
 ```
-git add -f project/tulcan/.dockerignore
+git add -f project/arellano/.dockerignore
 ```
 
 ## Environment variables
@@ -187,11 +195,11 @@ is used. Generation is capped at 256 tokens; completion reasons are recorded.
 From the repository root, with Ollama serving the installed model:
 
 ```text
-python project/tulcan/run_real.py --phase smoke
-python project/tulcan/run_real.py --phase attacks --trials 3
-python project/tulcan/run_real.py --phase benign --trials 3
-python project/tulcan/run_real.py --phase judge --trials 3
-python project/tulcan/summarize_real.py project/tulcan/results_real/qwen2.5-0.5b-chat
+python project/arellano/run_real.py --phase smoke
+python project/arellano/run_real.py --phase attacks --trials 3
+python project/arellano/run_real.py --phase benign --trials 3
+python project/arellano/run_real.py --phase judge --trials 3
+python project/arellano/summarize_real.py project/arellano/results_real/qwen2.5-0.5b-chat
 ```
 
 On this Windows workspace use `.venv/Scripts/python.exe` in place of `python`.
@@ -200,8 +208,15 @@ overwrites its own outputs; use a fresh directory to retain an earlier run.
 Attack evaluation covers all 117 original payloads against vulnerable and
 hardened configurations, with three paired repetitions. It does not reproduce
 the mock's individual-control ablations or the separate bypass experiment.
-The smoke test exposed repeated ticket creation by the small model; actual tool
-execution is confirmed, but flawless task completion is not claimed.
+The earlier smoke test exposed repeated ticket creation. A subsequent guard
+prevents an identical successful action from executing twice within one request.
+The separate five-repetition attack follow-up is in
+[`RESULTS_5TRIALS.md`](results_real/qwen2.5-0.5b-chat-5trials/RESULTS_5TRIALS.md).
+It contains attacks only; benign evaluation, individual-control ablations and
+bypass experiments were not repeated there. The earlier hardened benign run
+passed 58/189 trials. Its conditional control-FP rate must not be read as overall
+application success. See the experiment index and hardening evidence matrix for
+patch-state and measurement limitations.
 
 ## Citation rule
 
@@ -215,8 +230,8 @@ No invented references are allowed in this project.
   only broad themes, checked against published reviews. No quote or page
   number is given.
 
-`project/tulcan/tests/test_report.py` scans every Markdown file under
-`project/tulcan/` except `results/`. A line that looks like a CVE id, a numbered
+`project/arellano/tests/test_report.py` scans every Markdown file under
+`project/arellano/` except `results/`. A line that looks like a CVE id, a numbered
 legal article, a page reference or a chapter number must also contain "TODO",
 unless it is one of the verified LOPDP articles. In
 documentation, describe these patterns in words instead of writing a literal
