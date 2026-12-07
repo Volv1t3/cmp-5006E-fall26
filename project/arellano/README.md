@@ -18,6 +18,7 @@ Python standard library.
 
 - Report: [`REPORT.md`](REPORT.md)
 - Threat model: [`threat-model.md`](threat-model.md)
+- Revised benign scoring and saved-response comparison: [`scorer_v2/README.md`](analysis/gemma_full_benign/scorer_v2/README.md)
 - Current hardening evidence and gaps: [`HARDENING_EVIDENCE.md`](HARDENING_EVIDENCE.md)
 - Experiment index: [`results_real/README.md`](results_real/README.md)
 - Demo runbook: [`DEMO.md`](DEMO.md)
