@@ -2,6 +2,7 @@
 .*
 # Exception: Do not ignore the .gitignore file itself
 !.gitignore
+!project/tulcan/.gitattributes
 
 # Python Cache
 __pycache__/
