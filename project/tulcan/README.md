@@ -1,4 +1,4 @@
-# Quillu HelpDesk Copilot: CMP-5006 capstone (montero)
+# Quillu HelpDesk Copilot: CMP-5006 capstone (montero, tulcan, arellano)
 
 An internal IT helpdesk assistant that answers from a knowledge base any employee
 can write to (RAG). It has five tools (search, employee lookup, tickets, email,
