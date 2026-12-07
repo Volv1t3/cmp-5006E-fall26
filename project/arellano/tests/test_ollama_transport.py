@@ -28,6 +28,7 @@ class OllamaTransportTests(unittest.TestCase):
         self.assertIn('tool result', body['messages'][1]['content'])
         self.assertEqual(body['options']['seed'], 17)
         self.assertFalse(body['stream'])
+        self.assertEqual(body['options']['num_predict'], -1)
 
     def test_empty_output_and_transport_failure_are_errors(self):
         backend = OllamaBackend()

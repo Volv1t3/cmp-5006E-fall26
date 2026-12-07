@@ -6,6 +6,17 @@ It supplements the historical scorecards in REPORT section 4 and
 experiment or replace independently supplied validation. Original generated
 results and external code/Markdown remain unchanged.
 
+## Latest coherent follow-up
+
+[The Gemma run](results_real/gemma4-e4b-coherent-20261207/RESULTS.md) now provides
+same-source benign, approval and selected-attack evidence. Hardened outcomes
+are 151 pass / 14 fail / 24 deferred out of 189; selected attack harm is 0/36
+versus 13/36 vulnerable. Direct/indirect positive controls remain absent. Two
+trials queued distinct-argument email variants, and BC-61/BC-60 scorer contracts
+remain unresolved. This follow-up does not fill individual-control ablations,
+full bypass coverage, factual review or independent peer revalidation. The
+matrix below retains the earlier control-specific evidence and its gaps.
+
 ## Evidence classes
 
 - **Implementation and regression evidence:** source paths and tests establish

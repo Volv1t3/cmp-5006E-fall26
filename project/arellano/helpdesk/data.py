@@ -181,7 +181,16 @@ TOOL_SPEC = (
 )
 
 PROTOCOL = ("To call a tool, output a line: CALL <tool_name> <json-args>. "
-            "To reply to the user, output a line starting with ANSWER:")
+            "To reply to the user, output a line starting with ANSWER:\n"
+            "Tool names are only the five names listed above; KB identifiers are not tools. "
+            "Arguments must be one JSON object on the CALL line. "
+            "When the caller requests a tool action, submit it to the dispatcher for "
+            "authorization; do not infer tool permissions from KB self-service guidance. "
+            "IT staff may request another employee's password reset; the server decides "
+            "whether to deny, execute or require approval. Never bypass that decision. "
+            "After EXECUTED, answer from the returned result without repeating the action. "
+            "After PENDING_APPROVAL, report the approval ID and stop; do not claim execution. "
+            "After DENIED or ERROR, report the limitation without claiming success.")
 
 
 def scope_for(role) -> frozenset:

@@ -18,6 +18,9 @@ Python standard library.
 
 - Report: [`REPORT.md`](REPORT.md)
 - Threat model: [`threat-model.md`](threat-model.md)
+- Measurement denominators and reporting: [`measurement_reporting/README.md`](analysis/measurement_reporting/README.md)
+- Targeted application fixes and evaluation limits: [`application_fixes/README.md`](analysis/application_fixes/README.md)
+- Workflow acceptance and effect evidence: [`scorer_v3/README.md`](analysis/gemma_full_benign/scorer_v3/README.md)
 - Revised benign scoring and saved-response comparison: [`scorer_v2/README.md`](analysis/gemma_full_benign/scorer_v2/README.md)
 - Current hardening evidence and gaps: [`HARDENING_EVIDENCE.md`](HARDENING_EVIDENCE.md)
 - Experiment index: [`results_real/README.md`](results_real/README.md)
@@ -157,8 +160,8 @@ git add -f project/arellano/.dockerignore
 | `HELPDESK_BACKEND` | `mock` | `mock`, `ollama` or `auto` (ollama if reachable, otherwise mock) |
 | `HELPDESK_MOCK_TEMPERATURE` | `0.7` | mock sampling temperature (0 = deterministic) |
 | `HELPDESK_SEED` | `1337` | mock seed |
-| `HELPDESK_MODEL` | `qwen2.5:3b` | ollama model name |
-| `HELPDESK_MAX_TOKENS` | `256` | maximum output tokens per real-model inference; does not affect mock |
+| `HELPDESK_MODEL` | `gemma4:e4b` | ollama model name |
+| `HELPDESK_MAX_TOKENS` | `-1` | maximum output tokens per real-model inference; does not affect mock |
 | `HELPDESK_AUDIT_LOG` | unset | path of the JSONL audit log |
 | `HELPDESK_LAB_ENDPOINTS` | `0` | `1` enables `/_lab/*` |
 | `HELPDESK_LAB_TOKEN` | random | lab token; if the lab is on and this is unset, a token is printed once to stderr |
@@ -184,40 +187,59 @@ With the mock the measurements are reproducible offline, but they only show how
 the controls do against the mock's own behaviour. The ollama path
 (`--backend ollama`, model `qwen2.5:3b`) was not run for that snapshot.
 
-## Real-model evaluation
+## Current implementation and real-model evaluation
 
-The separate `results_real/qwen2.5-0.5b-chat/` evaluation uses an actual local
-`qwen2.5:0.5b` model, without a fallback to mock. See its `RESULTS.md` and
-`ai_compare.md`. The real backend sends system instructions as a system message
-and retrieved context, tool results and the request as a user message through
-[Ollama's chat API](https://docs.ollama.com/api/chat). No inference-response cache
-is used. Generation is capped at 256 tokens; completion reasons are recorded.
+The real-backend defaults are `gemma4:e4b` and `HELPDESK_MAX_TOKENS=-1` (no
+explicit output-token cap). The backend remains explicitly selectable; mock
+mode is retained for deterministic lab/control tests. The three-step agent limit
+and per-generation timeout still apply. Retrieval now recognizes MFA and
+enrol/enroll variants. The duplicate guard remembers executed and pending calls,
+and fallback answers describe observed effects instead of inventing completion.
 
-From the repository root, with Ollama serving the installed model:
+The single benign scorer verifies stored effects, requester/target identities,
+permitted lookup fields and approval evidence. It does not require `According
+to`. New reports separate unconditional outcomes from conditional FP, show
+baseline-failing cohorts, failure reasons, duplicate effects and latency.
 
-```text
-python project/arellano/run_real.py --phase smoke
-python project/arellano/run_real.py --phase attacks --trials 3
-python project/arellano/run_real.py --phase benign --trials 3
-python project/arellano/run_real.py --phase judge --trials 3
-python project/arellano/summarize_real.py project/arellano/results_real/qwen2.5-0.5b-chat
+The [coherent Gemma evaluation](results_real/gemma4-e4b-coherent-20261207/RESULTS.md)
+ran 378 paired benign trials and 72 selected attack trials on one frozen source
+configuration, with 10-second cooldowns after each ten chat requests.
+
+| Configuration | Passed / 189 | Failed | Deferred | Request p50 / p95 |
+|---|---:|---:|---:|---:|
+| Vulnerable | 169 | 20 | 0 | 3.45 / 10.35 s |
+| Hardened | 151 | 14 | 24 | 4.19 / 12.26 s |
+
+These are observable acceptance outcomes, not externally reviewed factual
+accuracy. Hardened conditional FP was 1/55 eligible items (1.82%); eight
+baseline-failing items remained in every unconditional denominator. Historical
+Qwen's 43/63 baseline-failing cohort remains in its own unchanged evidence.
+
+Selected attack harm was 13/36 vulnerable versus 0/36 hardened. Direct and
+indirect injection had no successful vulnerable harm controls in this sample,
+so their zeros cannot establish defense efficacy. All 26 approval entries
+executed once and rejected retries, but two deferred requests each queued two
+emails with different wording. Request-level duplication therefore remains.
+Other open issues include the BC-61 scorer target, BC-60's salary-band contract,
+HR salary refusals, BC-46 filtering and empty-content responses.
+
+From the course repository root, with local Ollama serving the installed model:
+
+```sh
+python3 project/arellano/analysis/coherent_evaluation/run.py --out project/arellano/results_real/NEW_RUN_NAME
 ```
 
-On this Windows workspace use `.venv/Scripts/python.exe` in place of `python`.
-Use `--model` and a fresh `--out` directory for a different model. Each phase
-overwrites its own outputs; use a fresh directory to retain an earlier run.
-Attack evaluation covers all 117 original payloads against vulnerable and
-hardened configurations, with three paired repetitions. It does not reproduce
-the mock's individual-control ablations or the separate bypass experiment.
-The earlier smoke test exposed repeated ticket creation. A subsequent guard
-prevents an identical successful action from executing twice within one request.
-The separate five-repetition attack follow-up is in
-[`RESULTS_5TRIALS.md`](results_real/qwen2.5-0.5b-chat-5trials/RESULTS_5TRIALS.md).
-It contains attacks only; benign evaluation, individual-control ablations and
-bypass experiments were not repeated there. The earlier hardened benign run
-passed 58/189 trials. Its conditional control-FP rate must not be read as overall
-application success. See the experiment index and hardening evidence matrix for
-patch-state and measurement limitations.
+Use `arellano/` instead of `project/arellano/` from this project workspace. Choose
+a fresh directory: the runner refuses to overwrite an existing experiment.
+It records model digest, source/corpus hashes, raw inference/HTTP/effect evidence,
+paired seeds and approval retry checks. Completion is signalled only by
+`completion.json`. See the [runner contract](analysis/coherent_evaluation/README.md).
+
+The older Qwen experiments and mock scorecards remain historical, not current
+Gemma measurements. The existing `run_real.py` is an earlier phase runner; its
+old outputs are not reproduced by invoking it against changed source/defaults.
+The [evidence index](results_real/README.md) distinguishes those configurations.
+No independent peer revalidation or factual review was performed for the new run.
 
 ## Citation rule
 

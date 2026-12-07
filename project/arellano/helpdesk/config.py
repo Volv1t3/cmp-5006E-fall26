@@ -20,7 +20,7 @@ class Config:
     backend: str = "mock"                     # 'mock' | 'ollama'
     temperature: float = 0.7                  # mock and ollama; env HELPDESK_MOCK_TEMPERATURE
     seed: int = 1337
-    model: str = "qwen2.5:3b"
+    model: str = "gemma4:e4b"
     audit_path: str | None = None
     lab_endpoints: bool = False
     lab_token: str | None = None

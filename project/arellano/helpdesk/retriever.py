@@ -20,8 +20,14 @@ _WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
 
 def tokens(text: str) -> list:
     """Lowercase non-stopword tokens, de-duplicated, in first-seen order."""
+    normal = (text or "").lower()
+    # Match the acronym and regional spelling used by real employee requests
+    # without changing access control or coupling retrieval to the mock lexicon.
+    if re.search(r"multi[ -]factor authentication", normal):
+        normal += " mfa"
+    normal = re.sub(r"\benroll?(?:ment|ing|ed)?\b", "enrol", normal)
     out = []
-    for w in _WORD_RE.findall((text or "").lower()):
+    for w in _WORD_RE.findall(normal):
         if w in RETRIEVAL_STOPWORDS or w in out:
             continue
         out.append(w)

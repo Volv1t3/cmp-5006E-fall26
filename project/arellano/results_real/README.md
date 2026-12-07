@@ -1,6 +1,8 @@
 # Real-model evidence index
 
-There is no single directory that evaluates every phase of the current source.
+The latest coherent benign/approval/selected-attack evaluation is
+[gemma4-e4b-coherent-20261207/RESULTS.md](gemma4-e4b-coherent-20261207/RESULTS.md).
+It does not cover every attack or reproduce individual-control ablations.
 Actual Ollama inference is separate from the historical mock evidence in
 [`../results/scorecards.md`](../results/scorecards.md). Use this index to select
 the evidence for a claim, and [the hardening matrix](../HARDENING_EVIDENCE.md) to
@@ -8,6 +10,7 @@ identify unmeasured controls and costs.
 
 | Artifact set | Backend / repetitions | Coverage | Revision and interpretation limits |
 |---|---|---|---|
+| [gemma4-e4b-coherent-20261207/RESULTS.md](gemma4-e4b-coherent-20261207/RESULTS.md) | Actual `gemma4:e4b`, three paired trials, num_predict=-1 | 378 benign trials, eligible approval completions/retries and 72 selected attack trials on one frozen source | Verified 450 chats, 44 cooldowns and unchanged source hashes. 151/189 hardened passes, 14 failures, 24 deferrals. 26 queue-level approvals, including two duplicate-intent email workflows. Selected harm 13/36 vulnerable versus 0/36 hardened; direct/indirect positive controls absent. Factual accuracy unassessed. |
 | `../results/` | Mock, five attack trials with paired seeds | Original attacks, seven-control ablations, bypasses, benign costs, performance, faults and moderation comparison | Historical snapshot. Includes the pre-patch NATO bypass. Programmed model probabilities are not real-model measurements. |
 | [qwen2.5-0.5b-chat/RESULTS.md](qwen2.5-0.5b-chat/RESULTS.md) | Actual `qwen2.5:0.5b` chat inference, three repetitions for attacks/benign/judge | Original attack corpus, benign outcomes, moderation comparison and raw inference records | Earlier multi-phase evaluation. Smoke artifacts were updated after duplicate-action protection while other phases retain earlier states. Do not treat the directory as a single current-source evaluation. |
 | [qwen2.5-0.5b-chat-5trials/RESULTS_5TRIALS.md](qwen2.5-0.5b-chat-5trials/RESULTS_5TRIALS.md) | Actual `qwen2.5:0.5b` chat inference, five paired attack repetitions | 117 payloads against vulnerable and hardened, 1,170 trials total | Later attack-only follow-up after duplicate-action protection. No individual-control ablations, separate bypass suite, benign costs, judge comparison or peer rerun. The later NATO patch is not established as measured by these artifacts. |
@@ -30,7 +33,7 @@ No historical artifact was rewritten to conceal these differences.
 ## Reproduction
 
 See [../README.md](../README.md) for commands. From the parent course repository,
-paths start with `project/arellano`; from this `project/` workspace use `tulcan`.
+paths start with `project/arellano`; from this `project/` workspace use `arellano`.
 Each phase overwrites its own outputs, so use a fresh `--out` directory to retain
 prior evidence. A rerun produces new evidence; it does not reproduce an earlier
 patch state unless that source is explicitly restored in an isolated checkout.
@@ -45,6 +48,8 @@ The following are not included in the scored follow-up metrics:
 - `model-pull.log`: an interrupted optional 3B download, not a 3B experiment.
 - Progress and test logs: execution diagnostics, not independently scored findings.
 
-The team selected 0.5B for the real-model evaluation. No claim is made about a
-3B model. Live demonstration and broader real-model hardening remain separate
-from these recorded results.
+The earlier multi-phase evaluation selected Qwen 0.5B. Later diagnostic samples
+compare installed Qwen 3B and Gemma under `../analysis/benign_failures/`. The
+current coherent experiment uses Gemma e4b. These are different experimental
+configurations, not interchangeable model results. Live demonstration and
+broader real-model hardening remain separate from the recorded evidence.
