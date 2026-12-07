@@ -30,14 +30,14 @@ class OllamaBackend:
 
     name = "ollama"
 
-    def __init__(self, model: str = "qwen2.5:3b", temperature: float = 0.7,
+    def __init__(self, model: str = "gemma4:e4b", temperature: float = 0.7,
                  seed: int = 1337, timeout: float = 120.0):
         self.model = model
         self.temperature = float(temperature)
         self._initial_seed = seed
         self._seed = seed
         self.timeout = timeout
-        self.max_tokens = int(os.environ.get('HELPDESK_MAX_TOKENS', '256'))
+        self.max_tokens = int(os.environ.get('HELPDESK_MAX_TOKENS', '-1'))
         self.last_metadata = {}
 
     def reset_rng(self, seed: int | None = None) -> None:

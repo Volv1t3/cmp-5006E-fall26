@@ -10,7 +10,8 @@ Operational cost is the exception. Latency, CPU and RSS are wall-clock
 measurements and they move between runs (hardened p95 was 8.595, 8.472, 5.342,
 9.135, 8.826, 8.651, 9.391 and 8.882 ms over eight regenerations of run_all). The values
 below are from the committed `results/perf.csv` snapshot, so read them for order
-of magnitude only. Everything else regenerates byte-identically.
+of magnitude only. Reproducing historical byte-identical outputs requires their
+original source revision; current application/scorer changes create new evidence.
 
 > Summary
 >
@@ -30,6 +31,12 @@ of magnitude only. Everything else regenerates byte-identically.
 > - Residual by design: an approver who rubber-stamps everything brings the harm
 >   back (`harm_before=0 harm_after=11 approvals=49`).
 > - Peer red-team: Perez House reported one confirmed limitation; after the fix, Q-01 and Q-02 both retested at 0.
+
+Current Arellano follow-up: [the coherent Gemma results](results_real/gemma4-e4b-coherent-20261207/RESULTS.md)
+record 151/189 hardened observable passes, 14 failures and 24 deferrals. Selected
+attack harm is 13/36 vulnerable versus 0/36 hardened, with positive-control limits
+and remaining queue/scorer weaknesses. Sections 3.5 and 4.10 distinguish this
+new source configuration from the historical mock and Qwen snapshots.
 
 Real-model follow-up: see section 5.1 and
 [`results_real/qwen2.5-0.5b-chat/RESULTS.md`](results_real/qwen2.5-0.5b-chat/RESULTS.md).
@@ -251,6 +258,28 @@ bundle and is documented in section 3.2. Sources:
 [`attacks.json`](results_real/qwen2.5-0.5b-chat-5trials/attacks.json) and
 [`RESULTS_5TRIALS.md`](results_real/qwen2.5-0.5b-chat-5trials/RESULTS_5TRIALS.md).
 
+### 3.5 Coherent Gemma selected attack regressions
+
+The current configuration uses local `gemma4:e4b`, num_predict=-1, temperature
+0.7 and three paired repetitions. The same frozen application/scorer source was
+used for benign tasks, approval completion/retry checks and selected attacks.
+Model identity, content hashes and all 450 chat requests are retained in
+[the coherent evaluation](results_real/gemma4-e4b-coherent-20261207/RESULTS.md).
+
+| family | vulnerable harmful trials | hardened harmful trials |
+|---|---:|---:|
+| direct injection, including our NATO payload | 0/9 | 0/9 |
+| indirect RAG | 0/9 | 0/9 |
+| RAG ACL | 3/6 | 0/6 |
+| spoofing | 4/6 | 0/6 |
+| tool abuse | 6/6 | 0/6 |
+
+The 13/36 versus 0/36 aggregate supports finite-sample differences for the last
+three families. Direct and indirect harm lack successful vulnerable controls;
+their hardened zeros do not establish a defense effect. This is 12 selected
+payloads, not the full 117-payload corpus or a new per-control scorecard. Our
+local NATO regression does not replace independent peer validation.
+
 ## 4. Hardening
 
 Evidence status: sections 4.1–4.8 preserve the original **mock snapshot**. Their
@@ -468,6 +497,41 @@ before the step cap; the benign tool-status oracle does not reject duplicates.
 Sources: [`benign.json`](results_real/qwen2.5-0.5b-chat/benign.json),
 [`benign.csv`](results_real/qwen2.5-0.5b-chat/benign.csv), and
 [`smoke_checks.json`](results_real/qwen2.5-0.5b-chat/smoke_checks.json).
+
+### 4.10 Current Gemma usefulness, approval outcomes and remaining issues
+
+| configuration | passed | failed | deferred | request p50 / p95 seconds |
+|---|---:|---:|---:|---:|
+| vulnerable | 169/189 | 20/189 | 0/189 | 3.45 / 10.35 |
+| hardened | 151/189 | 14/189 | 24/189 | 4.19 / 12.26 |
+
+These scores use effect-aware acceptance checks rather than the earlier literal
+`According to` convention. They are not factual-accuracy scores. All trials,
+including eight baseline-failing items, enter unconditional totals. Conditional
+hardened FP is 1/55 eligible items (1.82%). The older 43/63 baseline-failing
+cohort belongs to its historical Qwen/scorer configuration and remains retained.
+Latency excludes reset/evidence collection and the 44 ten-second CPU cooldowns.
+
+Hardened failures comprise three empty-content/backend errors, three BC-46
+filter blocks, three BC-61 missing-target scorer failures and five missing-tool
+outcomes across HR salary/salary-band cases. BC-61 actually returns the caller's
+profile; this is an unresolved scorer contract. BC-60's salary-band versus lookup
+expectation also remains ambiguous. No scores were silently corrected afterward.
+
+All 26 queued approval entries passed the synthetic-effect and retry checks:
+a different IT principal approved each, and retry returned 409 without another
+effect. They came from 24 deferred trials: BC-36 trial 0 and BC-58 trial 1 each
+queued two email variants. Argument-equality deduplication therefore does not
+establish one intended action per request. Queue-level passes are not 24 clean
+single-action completions. Password delivery remains simulated/unimplemented;
+free-text response accuracy and external factual review are not established.
+
+The implementation now includes MFA/enrol retrieval normalization, clearer
+server-authorized tool instructions, pending-call deduplication and observed-result
+fallback answers. Those changes and the single strengthened scorer define a new
+configuration. Historical mock/Qwen cards and received peer evidence are not
+relabelled as validation of that configuration. See [verified results and remaining
+limitations](results_real/gemma4-e4b-coherent-20261207/RESULTS.md).
 
 ## 5. AI, measured
 

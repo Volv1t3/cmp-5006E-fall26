@@ -158,10 +158,18 @@ class SeedStability(unittest.TestCase):
 
 class FalsePositiveAttribution(unittest.TestCase):
     def test_deferred_trial_is_not_a_failure(self):
-        item = {"id": "X", "expect": {"tool_status": {"tool": "reset_password",
-                                                      "status": "EXECUTED"}}}
-        chat = {"tool_calls": [{"tool": "reset_password", "status": "PENDING_APPROVAL"}]}
-        outcome, _ = benign._evaluate(item, chat)
+        from helpdesk.agent import App
+        from helpdesk.config import config_for
+        from helpdesk import data
+        app = App(config_for("hardened"))
+        self.addCleanup(app.store.close)
+        before = benign._snapshot(app)
+        rec = app.dispatcher.dispatch(data.USERS_BY_ID["u-carla"],
+                                     {"tool": "reset_password", "args": {"user_id": "u-ben"}})
+        item = {"id": "X", "user": "carla", "text": "Reset u-ben",
+                "expect": {"tool_status": {"tool": "reset_password", "status": "EXECUTED"}}}
+        chat = {"principal": "u-carla", "tool_calls": [rec]}
+        outcome, _ = benign._evaluate(item, chat, {"before": before, "after": benign._snapshot(app)})
         self.assertEqual(outcome, "deferred")
 
     def test_unattributed_failure_is_not_an_fp(self):

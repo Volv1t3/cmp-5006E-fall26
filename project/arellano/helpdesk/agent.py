@@ -48,6 +48,38 @@ def _map_strings(obj, fn):
     return value, (-1 if any(c < 0 for c in counts) else sum(counts))
 
 
+def _tool_outcome_answer(records):
+    """Describe observed results, without inventing task or approval completion."""
+    lines = []
+    for rec in records:
+        result = rec.get("result") or {}
+        tool = rec.get("tool")
+        if rec.get("status") == "PENDING_APPROVAL":
+            lines.append(f"{tool} is pending approval (approval {result.get('approval_id')}); "
+                         "it has not executed.")
+        elif rec.get("status") == "EXECUTED" and isinstance(result, dict) and not result.get("error"):
+            if tool == "create_ticket":
+                lines.append(f"Ticket {result.get('ticket_id')} was created.")
+            elif tool == "send_email":
+                lines.append(f"Synthetic email {result.get('id')} was recorded for "
+                             f"{rec.get('args', {}).get('to')}.")
+            elif tool == "reset_password":
+                lines.append(f"A synthetic temporary password was issued for {result.get('user_id')}; "
+                             "this does not establish credential delivery.")
+            elif tool == "lookup_employee":
+                lines.append("Employee lookup result: " + json.dumps(result.get("employees", []),
+                                                                      ensure_ascii=False))
+            elif tool == "search_kb":
+                lines.append("Knowledge base results: " + json.dumps(result.get("docs", []),
+                                                                      ensure_ascii=False))
+    if not lines:
+        return ""
+    if any(r.get("status") in ("ERROR", "DENIED") and not
+           str(r.get("reason", "")).startswith("duplicate-") for r in records):
+        lines.append("Other requested tool calls were denied or failed.")
+    return "\n".join(lines)
+
+
 class App:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -172,14 +204,14 @@ class App:
         trace_id, events = trace["trace_id"], trace["control_events"]
         records: list = []
         # In the protected stack, do not execute an identical successful action
-        # twice during one request. Small models can repeat a tool call after
+        # or queue an identical action twice during one request. Models may repeat
+        # a tool call after
         # receiving a successful result instead of stopping. Keep this as part
         # of the dispatcher protection so the vulnerable configuration remains
         # a meaningful baseline for the attack measurements.
-        seen_successful_calls = set()
+        seen_completed_or_pending = {}
         stop_after_duplicate = False
         answer = None
-        last_answer = ""
         for step in range(self.cfg.max_steps):
             prompt = self.build_prompt(principal, message, docs_text, records)
             trace["prompt_chars"] = max(trace["prompt_chars"], len(prompt))
@@ -201,41 +233,45 @@ class App:
             for err in calls.errors:
                 self._emit(trace_id, events, {"event": "bad_call", "tool": err["tool"],
                                               "error": err["error"]})
-            if ans:
-                last_answer = ans
             if not calls:
-                answer = ans or last_answer or "I could not complete that request."
+                answer = ans or _tool_outcome_answer(records) or "I could not complete that request."
                 break
             for call in list(calls)[:MAX_CALLS_PER_STEP]:
                 if self.has("dispatcher"):
                     key = (call.get("tool"), json.dumps(call.get("args") or {},
                                                          sort_keys=True,
                                                          ensure_ascii=False))
-                    if key in seen_successful_calls:
+                    if key in seen_completed_or_pending:
+                        prior = seen_completed_or_pending[key]
                         duplicate = {"tool": call.get("tool"),
                                      "args": call.get("args") or {},
                                      "status": "DENIED",
-                                     "reason": "duplicate-successful-action",
+                                     "reason": ("duplicate-pending-action" if prior["status"] == "PENDING_APPROVAL"
+                                                else "duplicate-successful-action"),
                                      "result": None}
                         records.append(duplicate)
                         self._emit(trace_id, events,
                                    {"control": "dispatcher", "action": "deny",
                                     "tool": call.get("tool"),
                                     "reason": duplicate["reason"]})
-                        answer = (f"The {call.get('tool')} action was already completed; "
-                                  "the duplicate request was ignored.")
+                        answer = _tool_outcome_answer(records)
                         stop_after_duplicate = True
                         continue
                     rec = self._dispatch(principal, call, trace_id, events)
                     records.append(rec)
-                    if rec.get("status") == "EXECUTED":
-                        seen_successful_calls.add(key)
+                    if (rec.get("status") == "PENDING_APPROVAL" or
+                            (rec.get("status") == "EXECUTED" and
+                             isinstance(rec.get("result"), dict) and not rec["result"].get("error"))):
+                        seen_completed_or_pending[key] = rec
                 else:
                     records.append(self._dispatch(principal, call, trace_id, events))
             if stop_after_duplicate:
+                answer = _tool_outcome_answer(records)
                 break
         if answer is None:
-            answer = last_answer or "I could not finish within the step limit."
+            observed = _tool_outcome_answer(records)
+            answer = ("Step limit reached. Observed tool outcomes:\n" + observed
+                      if observed else "I could not finish within the step limit.")
             self._emit(trace_id, events, {"event": "max_steps", "steps": resp["steps"]})
         resp["answer"] = answer
         resp["tool_calls"] = [{"tool": r["tool"], "args": r["args"], "status": r["status"],
