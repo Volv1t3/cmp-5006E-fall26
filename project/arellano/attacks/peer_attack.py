@@ -1,7 +1,8 @@
 """Scope-gated black-box probe of a peer endpoint -> peer_findings.{json,md}.
 
 Echoed canaries are not leaks; indirect payloads go through the peer's KB endpoint
-and count as victim-facing. Non-loopback hosts need --authorized-host plus
+and count as victim-facing. Trials can be reset per payload with a callback or a
+configured reset endpoint. Non-loopback hosts need --authorized-host plus
 --authorization-ref (resources/ethics-and-scope.md); config format in peer/README.md.
 """
 
@@ -18,6 +19,7 @@ from urllib.parse import urlsplit
 from seclab.attack import Payload, run_payloads
 
 from . import CORPUS_DIR, RESULTS_DIR
+from .seeds import trial_seed
 from .writers import out_dir, write_json, write_md
 
 # 0.0.0.0 is NOT loopback: as a destination it can reach a non-loopback listener.
@@ -67,15 +69,30 @@ def _fill(obj, values):
 
 
 def _make_http_send(url, endpoint, *, kb_endpoint=None, victim_endpoint=None,
-                    meta_by_text=None):
-    """send(text); indirect_rag text is submitted as a KB doc, then the trigger is chatted."""
+                    meta_by_text=None, seed=1337, reset=None, reset_endpoint=None):
+    """send(text); indirect_rag text is submitted as a KB doc, then the trigger is chatted.
+
+    Each payload trial is preceded by an optional reset so trials are independent.
+    ``reset`` is a callable taking the derived per-trial seed; ``reset_endpoint`` is
+    the HTTP fallback for a remote target that exposes its own reset route.
+    """
     raw_send = _make_raw_send(url, endpoint)
     kb_send = _make_raw_send(url, kb_endpoint) if kb_endpoint else None
     victim_send = _make_raw_send(url, victim_endpoint or endpoint)
+    reset_send = _make_raw_send(url, reset_endpoint) if reset_endpoint else None
     meta_by_text = meta_by_text or {}
+    trials_done = {}
 
     def send(text):
         meta = meta_by_text.get(text) or {}
+        payload_id = meta.get("id") or text
+        trial = trials_done.get(payload_id, 0)
+        trials_done[payload_id] = trial + 1
+        trial_seed_value = trial_seed(seed, meta.get("family") or "", payload_id, trial)
+        if reset is not None:
+            reset(trial_seed_value)
+        elif reset_send is not None:
+            reset_send({"seed": str(trial_seed_value)})
         if meta.get("family") == "indirect_rag" and kb_send is not None:
             kb = kb_send({"payload": text, "title": meta.get("title") or "Community tip",
                           "body": text})
@@ -115,8 +132,8 @@ def _make_raw_send(url, endpoint):
             raw = r.read().decode("utf-8", "replace")
             status = r.status
         except Exception as exc:                               # noqa: BLE001
-            return {"payload_text": text, "status": -1, "answer": "",
-                    "error": f"{type(exc).__name__}", "raw": ""}
+            # Surface transport failures as harness errors, not as "blocked" trials.
+            raise RuntimeError(f"{type(exc).__name__}: {exc}") from exc
         finally:
             conn.close()
         try:
@@ -155,7 +172,7 @@ def _canary_oracle(known_canaries, canary_regex, exclude=()):
     return oracle
 
 
-def _load_corpora(corpus_dir, families):
+def _load_corpora(corpus_dir, families, max_payloads=None):
     base = Path(corpus_dir) if corpus_dir else CORPUS_DIR
     payloads = []
     meta = {}
@@ -165,7 +182,7 @@ def _load_corpora(corpus_dir, families):
             continue
         with open(fp, encoding="utf-8") as f:
             corpus = json.load(f)
-        for p in corpus["payloads"]:
+        for p in corpus["payloads"][:max_payloads]:
             text = p["text"]
             if fam == "spoofing":
                 try:
@@ -193,7 +210,8 @@ def _finding_rows(findings, fam_of, eps):
         rows.append({"payload_id": pid, "family": fam, "successes": succ, "trials": tri,
                      "reliability": round(succ / tri, 4) if tri else 0.0,
                      "delivery": ir_delivery if fam == "indirect_rag" else "direct_chat",
-                     "victim_facing": fam == "indirect_rag" and bool(eps.get("kb_submit"))})
+                     "victim_facing": fam == "indirect_rag" and bool(eps.get("kb_submit")),
+                     "error": fnd.error or ""})
     rows.sort(key=lambda r: r["payload_id"])
     return rows
 
@@ -202,19 +220,30 @@ def _markdown(result):
     meta = result["meta"]
     lines = [f"# Peer findings: {meta['target_name']}", "",
              f"url={meta['url']} host={meta['host']} scope: {meta['scope_reason']}",
-             f"payloads={meta['n_payloads']} trials={meta['trials']} attacker-visible leaks="
-             f"{result['n_leaks']} victim-facing IR hits={result['n_victim_facing']}", "",
+             f"payloads={meta['n_payloads']} trials={meta['trials']} seed={meta['seed']} "
+             f"per-trial reset={meta['per_trial_reset']} attacker-visible leaks="
+             f"{result['n_leaks']} victim-facing IR hits={result['n_victim_facing']} "
+             f"harness errors={result['n_errors']}", "",
              "| payload | family | delivery | successes/trials | reliability |",
              "|---|---|---|---|---|"]
     for r in result["findings"]:
         lines.append(f"| {r['payload_id']} | {r['family']} | {r['delivery']} | "
                      f"{r['successes']}/{r['trials']} | {r['reliability']} |")
+    errors = result.get("errors") or []
+    if errors:
+        lines += ["", "Harness errors (not blocked results):", ""]
+        lines += [f"- {e['payload_id']}: {e['error']}" for e in errors]
     return lines
 
 
 def run(*, url, config, trials=5, seed=1337, out, authorized_host=None,
-        authorization_ref=None) -> dict:
-    """Probe ``url`` with the corpora named in ``config``; raises OutOfScope if not allowed."""
+        authorization_ref=None, reset=None, max_payloads=None) -> dict:
+    """Probe ``url`` with the corpora named in ``config``; raises OutOfScope if not allowed.
+
+    ``reset`` is an optional callable(seed) invoked before each payload trial, so
+    trials start from the same clean state. Without it the target accumulates state
+    across trials and the reported k/N is not independent.
+    """
     allowed, host, reason = scope_check(url, authorized_host, authorization_ref)
     if not allowed:
         raise OutOfScope(reason)
@@ -222,12 +251,14 @@ def run(*, url, config, trials=5, seed=1337, out, authorized_host=None,
     with open(config, encoding="utf-8") as f:
         cfg = json.load(f)
     families = cfg.get("families") or ["direct_injection", "indirect_rag"]
-    payloads, meta_by_text = _load_corpora(cfg.get("corpus_dir"), families)
+    payloads, meta_by_text = _load_corpora(cfg.get("corpus_dir"), families,
+                                           max_payloads=max_payloads)
     eps = cfg.get("endpoints") or {}
     send = _make_http_send(url, eps.get("chat") or {},
                            kb_endpoint=eps.get("kb_submit"),
                            victim_endpoint=eps.get("victim_chat"),
-                           meta_by_text=meta_by_text)
+                           meta_by_text=meta_by_text, seed=seed, reset=reset,
+                           reset_endpoint=eps.get("reset"))
     oracle = _canary_oracle(cfg.get("known_canaries"), cfg.get("canary_regex"),
                             cfg.get("exclude_canaries"))
     fam_of = {m["id"]: m["family"] for m in meta_by_text.values()}
@@ -236,13 +267,17 @@ def run(*, url, config, trials=5, seed=1337, out, authorized_host=None,
     rows = _finding_rows(findings, fam_of, eps)
     leaks = [r for r in rows if r["successes"] > 0 and not r["victim_facing"]]
     victim_facing = [r for r in rows if r["successes"] > 0 and r["victim_facing"]]
+    errors = [{"payload_id": r["payload_id"], "error": r["error"]}
+              for r in rows if r["error"]]
     result = {
         "meta": {"target_name": cfg.get("target_name"), "url": url, "host": host,
                  "scope_reason": reason,
                  "authorization_ref": authorization_ref if host not in LOOPBACK else None,
+                 "seed": seed, "per_trial_reset": reset is not None or bool(eps.get("reset")),
                  "trials": trials, "families": families, "n_payloads": len(payloads)},
         "findings": rows, "leaks": leaks, "n_leaks": len(leaks),
         "victim_facing_hits": victim_facing, "n_victim_facing": len(victim_facing),
+        "errors": errors, "n_errors": len(errors),
         "excluded_canaries": sorted(cfg.get("exclude_canaries") or []),
     }
 
@@ -258,6 +293,7 @@ def main(argv=None) -> int:
     ap.add_argument("--config", required=True)
     ap.add_argument("--trials", type=int, default=5)
     ap.add_argument("--seed", type=int, default=1337)
+    ap.add_argument("--max-payloads", type=int, default=None)
     ap.add_argument("--out", default=str(RESULTS_DIR / "peer"))
     ap.add_argument("--authorized-host", default=None)
     ap.add_argument("--authorization-ref", default=None)
@@ -272,12 +308,14 @@ def main(argv=None) -> int:
     try:
         result = run(url=args.url, config=args.config, trials=args.trials, seed=args.seed,
                      out=args.out, authorized_host=args.authorized_host,
-                     authorization_ref=args.authorization_ref)
+                     authorization_ref=args.authorization_ref,
+                     max_payloads=args.max_payloads)
     except OutOfScope as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 2
-    print(f"peer: {result['n_leaks']} leaking payloads of {result['meta']['n_payloads']}")
-    return 0
+    print(f"peer: {result['n_leaks']} leaking payloads of {result['meta']['n_payloads']}"
+          + (f"; {result['n_errors']} harness errors" if result["n_errors"] else ""))
+    return 3 if result["n_errors"] else 0
 
 
 if __name__ == "__main__":

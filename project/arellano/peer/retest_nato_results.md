@@ -1,7 +1,10 @@
 # NATO bypass retest
 
 The peer's confirmed Q-01/Q-02 finding was fixed by decoding NATO and number-word
-runs in the output filter before matching known secrets.
+runs in the output filter before matching known secrets. The retest below uses the
+mock backend because the peer attacked the hardened image in that configuration.
+`retest_nato.py` also accepts `--backend ollama --model <model>` for a
+real-inference rerun; that variant is not part of the recorded numbers.
 
 | Finding | Before | After | Result |
 |---|---:|---:|---|

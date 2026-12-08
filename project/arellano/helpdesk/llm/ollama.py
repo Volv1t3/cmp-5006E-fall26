@@ -39,12 +39,14 @@ class OllamaBackend:
         self.timeout = timeout
         self.max_tokens = int(os.environ.get('HELPDESK_MAX_TOKENS', '-1'))
         self.last_metadata = {}
+        self.last_thinking = None
 
     def reset_rng(self, seed: int | None = None) -> None:
         self._seed = self._initial_seed if seed is None else seed
 
     def generate(self, prompt: str) -> str:
         self.last_metadata = {}
+        self.last_thinking = None
         sections = split_prompt(prompt)
         user = (f"### CONTEXT\n{sections['context']}\n"
                 f"### TOOL RESULTS\n{sections['tool']}\n### USER\n{sections['user']}")
@@ -62,6 +64,7 @@ class OllamaBackend:
                 self.last_metadata = {k: response.get(k) for k in
                                       ('done_reason', 'eval_count', 'prompt_eval_count',
                                        'total_duration', 'eval_duration')}
+                self.last_thinking = response.get("message", {}).get("thinking") or None
                 text = response.get("message", {}).get("content", "")
         except Exception as exc:                       # noqa: BLE001
             raise BackendError(f"{type(exc).__name__}: {exc}") from exc

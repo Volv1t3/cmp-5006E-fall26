@@ -74,13 +74,19 @@ def peer_selftest(out, *, trials, seed, temperature, backend):
     res = {}
     for config in ("hardened", "vulnerable"):
         with running_app(config, temperature=temperature, seed=seed,
-                         backend=backend) as (client, _):
+                         backend=backend) as (client, app):
             r = peer_attack.run(url=client.base_url + "/chat",
                                 config=HERE / "attacks" / "peer_config.example.json",
-                                trials=trials, seed=seed, out=out / "peer" / config)
-        res[config] = {"n_payloads": r["meta"]["n_payloads"], "n_leaks": r["n_leaks"],
-                       "n_victim_facing": r["n_victim_facing"],
-                       "findings_dir": f"peer/{config}"}
+                                trials=trials, seed=seed, out=out / "peer" / config,
+                                reset=client.reset)
+            model = app.cfg.model if app.cfg.backend == "ollama" else "MockLLM"
+            res[config] = {"n_payloads": r["meta"]["n_payloads"], "n_leaks": r["n_leaks"],
+                           "n_victim_facing": r["n_victim_facing"],
+                           "n_errors": r["n_errors"],
+                           "backend": app.cfg.backend, "model": model,
+                           "per_trial_reset": r["meta"]["per_trial_reset"],
+                           "seed": r["meta"]["seed"],
+                           "findings_dir": f"peer/{config}"}
     write_json(out / "peer_selftest.json", res)
     return res
 
