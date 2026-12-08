@@ -37,6 +37,9 @@ paths start with `project/arellano`; from this `project/` workspace use `arellan
 Each phase overwrites its own outputs, so use a fresh `--out` directory to retain
 prior evidence. A rerun produces new evidence; it does not reproduce an earlier
 patch state unless that source is explicitly restored in an isolated checkout.
+`run_real.py --phase peer --model <model>` replays the peer probe against our own
+app with actual inference and a reset before every trial; it does not rerun the
+outgoing Perez House evidence.
 
 ## Exploratory material
 

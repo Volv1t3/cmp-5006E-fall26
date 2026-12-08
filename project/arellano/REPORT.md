@@ -163,6 +163,8 @@ The corpus covered four note-board injections targeting O1, O2, O3 and O5, plus
 one planted web-page injection targeting O4. Every trial was blocked for possible
 injection before a dangerous action ran. This is evidence for these payloads and
 does not establish coverage of other languages, encodings or multi-turn variants.
+The outgoing evidence used the peer's actual `qwen2.5:7b` model. It was not rerun
+with Gemma or the peer's mock.
 
 Harness self-test. To check the harness works before pointing it at anyone,
 run_all runs it against our own app over plain HTTP, once per config, with the
@@ -173,6 +175,13 @@ same 96 payloads (`results/peer_selftest.json`, findings under
 |---|---|---|---|
 | our vulnerable app | 96 | 43 | 15 |
 | our hardened app | 96 | 0 | 0 |
+
+The stored self-test predates per-trial reset, so its repeated trials shared
+accumulated KB and tool state. The harness now takes a reset callback (or a
+`reset` endpoint with `{seed}`) and derives a paired seed per trial; rerun it
+before quoting k/N as independent. `run_real.py --phase peer --model <model>`
+runs the same probe against our app with actual Ollama inference. The self-test
+above remains the historical mock snapshot.
 
 The harness only sees HTTP answers. Indirect payloads are delivered the way a
 real insider would do it: ana submits them through `/kb/submit`, and the

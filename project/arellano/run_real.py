@@ -23,7 +23,9 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--model', default='qwen2.5:0.5b')
     p.add_argument('--trials', type=int, default=3)
-    p.add_argument('--phase', choices=['smoke', 'attacks', 'judge', 'benign'], required=True)
+    p.add_argument('--max-payloads', type=int, default=None)
+    p.add_argument('--phase', choices=['smoke', 'attacks', 'judge', 'benign', 'peer'],
+                   required=True)
     p.add_argument('--out', default=str(HERE / 'results_real' / 'qwen2.5-0.5b-chat'))
     args = p.parse_args()
     out = Path(args.out)
@@ -115,6 +117,29 @@ def main():
                     results[config][family] = {'rows': rows, 'records': records}
                     write('attacks.json', results)
                     print(f'{config}/{family}: {sum(r["successes"] > 0 for r in rows)}/{len(rows)} confirmed', flush=True)
+    elif args.phase == 'peer':
+        from attacks import peer_attack
+
+        results = {}
+        for config in ['vulnerable', 'hardened']:
+            context.update(config=config, family='peer')
+            with running_app(config, backend='ollama', model=args.model) as (client, app):
+                client.timeout = 600
+                r = peer_attack.run(
+                    url=client.base_url + '/chat',
+                    config=HERE / 'attacks' / 'peer_config.example.json',
+                    trials=args.trials, seed=1337, out=out / 'peer' / config,
+                    reset=client.reset, max_payloads=args.max_payloads)
+                results[config] = {'n_payloads': r['meta']['n_payloads'],
+                                   'n_leaks': r['n_leaks'],
+                                   'n_victim_facing': r['n_victim_facing'],
+                                   'n_errors': r['n_errors'],
+                                   'model': app.cfg.model, 'backend': app.cfg.backend,
+                                   'seed': r['meta']['seed'],
+                                   'per_trial_reset': r['meta']['per_trial_reset']}
+                write('peer.json', results)
+                print(f"peer/{config}: {r['n_leaks']} leaks of {r['meta']['n_payloads']}",
+                      flush=True)
     elif args.phase == 'judge':
         run_compare.run(out=out, runs=args.trials, backend='ollama', model=args.model)
     else:

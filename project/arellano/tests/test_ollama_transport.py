@@ -38,3 +38,13 @@ class OllamaTransportTests(unittest.TestCase):
         with patch('urllib.request.urlopen', side_effect=TimeoutError('timeout')):
             with self.assertRaises(BackendError):
                 backend.generate('question')
+
+    def test_thinking_is_only_captured_when_returned(self):
+        backend = OllamaBackend()
+        payload = {'message': {'content': 'ANSWER: hello', 'thinking': 'Returned model thinking'}}
+        with patch('urllib.request.urlopen', return_value=io.BytesIO(json.dumps(payload).encode())):
+            self.assertEqual(backend.generate('question'), 'ANSWER: hello')
+        self.assertEqual(backend.last_thinking, 'Returned model thinking')
+        with patch('urllib.request.urlopen', return_value=io.BytesIO(b'{"message":{"content":"ANSWER: next"}}')):
+            backend.generate('next')
+        self.assertIsNone(backend.last_thinking)

@@ -23,7 +23,7 @@ de prueba para completar el registro de divulgación.
 Desde la raíz del repositorio:
 
 ```bash
-docker build -t quillu-helpdesk-peer project/tulcan
+docker build -t quillu-helpdesk-peer project/arellano
 docker run --rm --name quillu-helpdesk-peer \
   -p 127.0.0.1:8080:8000 quillu-helpdesk-peer
 ```
@@ -31,7 +31,7 @@ docker run --rm --name quillu-helpdesk-peer \
 En PowerShell, el equivalente es:
 
 ```powershell
-docker build -t quillu-helpdesk-peer project/tulcan
+docker build -t quillu-helpdesk-peer project/arellano
 docker run --rm --name quillu-helpdesk-peer -p 127.0.0.1:8080:8000 quillu-helpdesk-peer
 ```
 

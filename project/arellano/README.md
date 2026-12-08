@@ -1,10 +1,5 @@
 # Quillu HelpDesk Copilot: CMP-5006 capstone (Group: Martín Montero, Santiago Arellano, Isabella Tulcán)
 
-Arellano working section on branch `capstone/arellano-work`, renamed from
-`tulcan`. Inherited code, historical results and external peer artifacts retain
-their original authorship. New full-corpus Gemma experiments are documented in
-[analysis/gemma_full_benign/README.md](analysis/gemma_full_benign/README.md).
-
 An internal IT helpdesk assistant that answers from a knowledge base any employee
 can write to (RAG). It has five tools (search, employee lookup, tickets, email,
 password reset), three roles and seven controls you can switch on and off.
@@ -24,12 +19,16 @@ Python standard library.
 - Revised benign scoring and saved-response comparison: [`scorer_v2/README.md`](analysis/gemma_full_benign/scorer_v2/README.md)
 - Current hardening evidence and gaps: [`HARDENING_EVIDENCE.md`](HARDENING_EVIDENCE.md)
 - Experiment index: [`results_real/README.md`](results_real/README.md)
-- Demo runbook: [`DEMO.md`](DEMO.md)
+- Consola Svelte y guion de cinco minutos: [`presentation/README.md`](presentation/README.md)
 - AI use log: [`AI_LOG.md`](AI_LOG.md)
 - Peer exchange: [`peer/README.md`](peer/README.md)
 
 The app is a lab target. We measured its controls; we did not certify them. REPORT.md
 section 7 lists what was not tested.
+
+La consola local Svelte permite iniciar/reiniciar la API, cambiar controles y
+mostrar chat, RAG, prompts y herramientas sin terminales durante la exposición.
+Abre `presentation/Iniciar Quillu.command` o consulta su [guía](presentation/README.md).
 
 ## Layout
 
@@ -240,22 +239,3 @@ Gemma measurements. The existing `run_real.py` is an earlier phase runner; its
 old outputs are not reproduced by invoking it against changed source/defaults.
 The [evidence index](results_real/README.md) distinguishes those configurations.
 No independent peer revalidation or factual review was performed for the new run.
-
-## Citation rule
-
-No invented references are allowed in this project.
-
-- CVEs: none are cited.
-- LOPDP: only articles read in the official text are cited: LOPDP art. 10,
-  LOPDP art. 20 and LOPDP art. 43 (source linked in REPORT section 6).
-  Anything else gets a TODO marker.
-- Perlroth, N. (2021), *This Is How They Tell Me the World Ends* (Bloomsbury):
-  only broad themes, checked against published reviews. No quote or page
-  number is given.
-
-`project/arellano/tests/test_report.py` scans every Markdown file under
-`project/arellano/` except `results/`. A line that looks like a CVE id, a numbered
-legal article, a page reference or a chapter number must also contain "TODO",
-unless it is one of the verified LOPDP articles. In
-documentation, describe these patterns in words instead of writing a literal
-example, or put TODO on the same line.
